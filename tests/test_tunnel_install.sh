@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the pure helpers in infra/tunnel/install.sh.
+# Tests for infra/tunnel/install.sh. Docker is replaced by stand-ins.
 # Run anywhere with bash:  bash tests/test_tunnel_install.sh
 
 set -uo pipefail
