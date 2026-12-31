@@ -52,6 +52,7 @@ expect_ng is_valid_image_ref "$R@$D1;rm -rf /"
 expect_ng is_valid_image_ref "$R@sha256:abc"
 expect_ng is_valid_image_ref "x;$R@$D1"
 expect_ng is_valid_image_ref "ghcr.io/a;b/x@$D1"
+expect_ng is_valid_image_ref "ghcr.io/a/b;c@$D1"
 
 expect_eq "image_repo strips the digest" "$R" "$(image_repo "$R@$D1")"
 
