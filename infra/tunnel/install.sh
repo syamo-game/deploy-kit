@@ -98,8 +98,7 @@ main() {
   docker compose -p tunnel up -d
 
   log "Waiting for the connection to Cloudflare (up to 60 seconds)"
-  local i
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     if is_connected; then
       log "Connected. The dashboard should now show the tunnel as HEALTHY."
       docker compose -p tunnel ps
