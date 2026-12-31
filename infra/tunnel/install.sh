@@ -48,6 +48,13 @@ describe_input() {
 
 # ---- Steps ------------------------------------------------------------------
 
+# Read the whole log: with pipefail, "grep -q" would stop at the first match,
+# break the pipe and make a working connection look like a failure.
+is_connected() {
+  docker compose -p tunnel logs cloudflared 2>&1 |
+    grep 'Registered tunnel connection' >/dev/null
+}
+
 main() {
   local here
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,7 +97,7 @@ main() {
   log "Waiting for the connection to Cloudflare (up to 60 seconds)"
   local i
   for i in $(seq 1 30); do
-    if docker compose -p tunnel logs cloudflared 2>&1 | grep -q 'Registered tunnel connection'; then
+    if is_connected; then
       log "Connected. The dashboard should now show the tunnel as HEALTHY."
       docker compose -p tunnel ps
       return 0

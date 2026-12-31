@@ -67,6 +67,16 @@ got="$(describe_input "$TOKEN")"
 [[ "$got" != *"$TOKEN"* && "$got" != *eyJh* ]]
 expect_eq "describe_input never prints the input" 0 "$?"
 
+# --- connection check (docker is replaced by a function) --------------------
+docker() { echo "INF Registered tunnel connection connIndex=0"; seq 100000; }
+is_connected
+expect_eq "is_connected sees the connection when a long log follows it" 0 "$?"
+
+docker() { echo "ERR failed to connect"; }
+is_connected
+expect_eq "is_connected is false when the log has no connection" 1 "$?"
+unset -f docker
+
 echo
 if ((fails > 0)); then
   echo "$fails test(s) failed"
