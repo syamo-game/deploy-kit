@@ -134,7 +134,8 @@ jobs:
             ${{ steps.name.outputs.repo }}:sha-${{ github.sha }}
             ${{ steps.name.outputs.repo }}:main
 
-      # The VPS gets the image by digest, so it runs exactly what was tested.
+      # The VPS gets the image by digest, so it runs exactly what was built here.
+      # The tests ran on the test stage of the same commit, not on this image.
       - name: Record the image digest
         id: ref
         env:
