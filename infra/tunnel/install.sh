@@ -48,6 +48,13 @@ describe_input() {
 
 # ---- Steps ------------------------------------------------------------------
 
+# Read the whole log: with pipefail, "grep -q" would stop at the first match,
+# break the pipe and make a working connection look like a failure.
+is_connected() {
+  docker compose -p tunnel logs cloudflared 2>&1 |
+    grep 'Registered tunnel connection' >/dev/null
+}
+
 main() {
   local here
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,7 +71,10 @@ main() {
       sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 750 "$TUNNEL_DIR"
     fi
   fi
-  install -m 644 "$here/compose.yml" "$TUNNEL_DIR/compose.yml"
+  # Run from the installed folder, both paths are the same file.
+  if [[ ! "$here/compose.yml" -ef "$TUNNEL_DIR/compose.yml" ]]; then
+    install -m 644 "$here/compose.yml" "$TUNNEL_DIR/compose.yml"
+  fi
 
   if [[ -f "$TUNNEL_DIR/.env" ]]; then
     log "Keeping the token already in $TUNNEL_DIR/.env"
@@ -88,9 +98,8 @@ main() {
   docker compose -p tunnel up -d
 
   log "Waiting for the connection to Cloudflare (up to 60 seconds)"
-  local i
-  for i in $(seq 1 30); do
-    if docker compose -p tunnel logs cloudflared 2>&1 | grep -q 'Registered tunnel connection'; then
+  for _ in $(seq 1 30); do
+    if is_connected; then
       log "Connected. The dashboard should now show the tunnel as HEALTHY."
       docker compose -p tunnel ps
       return 0
@@ -98,7 +107,7 @@ main() {
     sleep 2
   done
   docker compose -p tunnel logs --tail 40 cloudflared
-  die "the connector did not report a connection. The last log lines are above."
+  die "the connector did not report a connection. The last log lines are above. If the token is wrong, delete $TUNNEL_DIR/.env and run install.sh again to enter a new one."
 }
 
 # Run only when executed, not when sourced by the tests.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the pure helpers in infra/tunnel/install.sh.
+# Tests for infra/tunnel/install.sh. Docker is replaced by stand-ins.
 # Run anywhere with bash:  bash tests/test_tunnel_install.sh
 
 set -uo pipefail
@@ -53,6 +53,27 @@ expect_eq "is_masked_paste spots the dashboard's masked display" 0 "$?"
 is_masked_paste "$TOKEN"
 expect_eq "is_masked_paste accepts a real token" 1 "$?"
 
+# --- running the installer from the folder it installs to -------------------
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin" "$tmp/tunnel"
+cp "$here/../infra/tunnel/install.sh" "$here/../infra/tunnel/compose.yml" "$tmp/tunnel/"
+echo "TUNNEL_TOKEN=unused" >"$tmp/tunnel/.env"
+printf '#!/bin/sh\necho "Registered tunnel connection"\n' >"$tmp/bin/docker"
+chmod +x "$tmp/bin/docker"
+PATH="$tmp/bin:$PATH" TUNNEL_DIR="$tmp/tunnel" bash "$tmp/tunnel/install.sh" >/dev/null 2>&1
+expect_eq "install.sh runs from the installed folder" 0 "$?"
+
+# Later runs keep the saved token, so a failure has to say how to replace it.
+printf '#!/bin/sh\necho "ERR no connection"\n' >"$tmp/bin/docker"
+printf '#!/bin/sh\n' >"$tmp/bin/sleep"
+chmod +x "$tmp/bin/sleep"
+got="$(PATH="$tmp/bin:$PATH" TUNNEL_DIR="$tmp/tunnel" bash "$tmp/tunnel/install.sh" 2>&1)"
+expect_eq "install.sh fails when no connection appears" 1 "$?"
+hint=no
+if [[ "$got" == *"delete $tmp/tunnel/.env"* ]]; then hint=yes; fi
+expect_eq "the failure says how to enter a new token" yes "$hint"
+
 # describe_input explains a failed paste without showing the input itself.
 got="$(describe_input "")"
 expect_eq "describe_input reports an empty paste" "received 0 characters in 0 words; no word starts with eyJ" "$got"
@@ -66,6 +87,16 @@ expect_eq "describe_input notices a token-like word" "received 10 characters in 
 got="$(describe_input "$TOKEN")"
 [[ "$got" != *"$TOKEN"* && "$got" != *eyJh* ]]
 expect_eq "describe_input never prints the input" 0 "$?"
+
+# --- connection check (docker is replaced by a function) --------------------
+docker() { echo "INF Registered tunnel connection connIndex=0"; seq 100000; }
+is_connected
+expect_eq "is_connected sees the connection when a long log follows it" 0 "$?"
+
+docker() { echo "ERR failed to connect"; }
+is_connected
+expect_eq "is_connected is false when the log has no connection" 1 "$?"
+unset -f docker
 
 echo
 if ((fails > 0)); then

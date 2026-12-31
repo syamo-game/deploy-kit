@@ -82,7 +82,16 @@ free_mb() { df -Pm "$1" | awk 'NR == 2 { print $4 }'; }
 
 # "migrate" sits in the "ops" profile so "up" does not start it; list that
 # profile too, or Compose hides the service.
-has_service() { compose --profile ops config --services | grep -qxF "$1"; }
+#
+# Read the full list first. Piping into "grep -q" breaks the pipe at the first
+# match, and pipefail then reports a service that exists as missing. A compose
+# file that does not load must stop the deploy, not look like "no such service".
+has_service() {
+  local services
+  services="$(compose --profile ops config --services)" ||
+    die "Compose could not read compose.yml (see above). No container was changed."
+  grep -qxF "$1" <<<"$services"
+}
 
 check_disk() {
   local path mb
@@ -109,7 +118,9 @@ pull_image() {
 # Dump the database only when the compose file has a running "db" service.
 backup_db() {
   has_service db || { log "no db service; skipping the backup"; return; }
-  [[ -n "$(compose ps -q db)" ]] || { log "db is not running yet; skipping the backup"; return; }
+  local id
+  id="$(compose ps -q db)" || die "could not check whether db is running. No container was changed."
+  [[ -n "$id" ]] || { log "db is not running yet; skipping the backup"; return; }
 
   local name file
   name="$(date -u +%Y%m%dT%H%M%SZ)-${IMAGE##*:}"
@@ -119,11 +130,16 @@ backup_db() {
     { rm -f "$file"; die "pg_dump failed. Nothing was changed."; }
   [[ -s "$file" ]] || { rm -f "$file"; die "pg_dump wrote an empty file. Nothing was changed."; }
   log "database saved to $APP_DIR/$file"
+}
 
+# Called only after a successful deploy, so failed ones never push out the
+# last good dump.
+prune_backups() {
+  [[ -d backups ]] || return 0
   local old
   while IFS= read -r old; do
-    rm -f "$old"
-    log "removed old backup $old"
+    # The new image is already live, so a leftover dump is only worth a note.
+    if rm -f "$old"; then log "removed old backup $old"; else log "could not remove old backup $old"; fi
   done < <(old_backups backups "$KEEP_BACKUPS")
 }
 
@@ -176,6 +192,8 @@ main() {
   pull_image
   local prev
   prev="$(previous_image .deploy/history)"
+  # compose.yml uses ${APP_IMAGE}; without it Compose rejects the file.
+  export APP_IMAGE="$IMAGE"
   backup_db
 
   if ! start_with "$IMAGE"; then
@@ -183,6 +201,7 @@ main() {
   fi
 
   update_history .deploy/history "$IMAGE" "$KEEP_IMAGES"
+  prune_backups
   clean_up
   log "done: $APP is running $IMAGE"
   compose ps

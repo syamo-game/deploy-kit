@@ -40,12 +40,19 @@ expect_ok is_valid_app_name "web2"
 expect_ng is_valid_app_name "Example_App"
 expect_ng is_valid_app_name "../etc"
 expect_ng is_valid_app_name ""
+expect_ng is_valid_app_name "web;reboot"
+expect_ng is_valid_app_name "-web"
+expect_ok is_valid_app_name "$(printf 'a%.0s' {1..63})"
+expect_ng is_valid_app_name "$(printf 'a%.0s' {1..64})"
 
 expect_ok is_valid_image_ref "$R@$D1"
 expect_ng is_valid_image_ref "$R:latest"
 expect_ng is_valid_image_ref "docker.io/x/y@$D1"
 expect_ng is_valid_image_ref "$R@$D1;rm -rf /"
 expect_ng is_valid_image_ref "$R@sha256:abc"
+expect_ng is_valid_image_ref "x;$R@$D1"
+expect_ng is_valid_image_ref "ghcr.io/a;b/x@$D1"
+expect_ng is_valid_image_ref "ghcr.io/a/b;c@$D1"
 
 expect_eq "image_repo strips the digest" "$R" "$(image_repo "$R@$D1")"
 
@@ -68,6 +75,13 @@ touch "$tmp/20261101T010000Z-aaaaaaa.dump" "$tmp/20261103T010000Z-ccccccc.dump" 
 got="$(old_backups "$tmp" 3)"
 expect_eq "old_backups keeps the 3 newest dumps and ignores other files" \
   "$tmp/20261101T010000Z-aaaaaaa.dump" "$got"
+
+# A name the script did not write, a folder and a nested dump are never listed.
+mkdir -p "$tmp/dumps/20261001T010000Z-dir.dump" "$tmp/dumps/sub"
+touch "$tmp/dumps/20261101T010000Z-aaaaaaa.dump" "$tmp/dumps/manual.dump" \
+  "$tmp/dumps/sub/20261002T010000Z-nested.dump"
+expect_eq "old_backups lists only dumps the script wrote" \
+  "$tmp/dumps/20261101T010000Z-aaaaaaa.dump" "$(old_backups "$tmp/dumps" 0)"
 
 # --- deploy history ---------------------------------------------------------
 hist="$tmp/history"
@@ -93,6 +107,9 @@ expect_eq "previous_image is empty on the first deploy" "" "$got"
 # --- local images to delete -------------------------------------------------
 got="$(printf '%s\n' "$R@$D1" "$R@$D2" "$R@$D3" "$R@$D4" | images_to_remove "$hist")"
 expect_eq "images_to_remove lists images that are not in the history" "$R@$D1" "$got"
+
+got="$(printf '%s\n' "$R@<none>" "$R@$D1" | images_to_remove "$hist")"
+expect_eq "images_to_remove goes on after an entry without a digest" "$R@$D1" "$got"
 
 got="$(printf '%s\n' "$R@<none>" "$R@$D3" | images_to_remove "$hist")"
 expect_eq "images_to_remove skips entries without a digest" "" "$got"

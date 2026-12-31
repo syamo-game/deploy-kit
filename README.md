@@ -14,7 +14,7 @@ main への push でテストからデプロイまで進み、PR ではテスト
    - 通らなければ前のイメージに戻し、失敗として終える
    - 成功したら、古いイメージとバックアップを消す
 
-VPS へは、テストを通ったイメージをダイジェストで指定して渡します。
+VPS へは、テストを通ったコミットから作ったイメージを、ダイジェストで指定して渡します。テストで動かすのは `test` ステージで、`runtime` のイメージ自体はテストしません。
 
 ## VPS に残すもの
 
@@ -23,6 +23,10 @@ VPS へは、テストを通ったイメージをダイジェストで指定し�
 | サービスのイメージ | 動いているものを含めて3世代 | `KEEP_IMAGES` |
 | データベースのバックアップ | 新しい3つ | `KEEP_BACKUPS` |
 | コンテナのログ | 1サービスあたり 10MB を3ファイル | `compose.yml` の `logging` |
+
+`KEEP_IMAGES` などは `remote/deploy.sh` の環境変数です。共通ワークフローからは渡さないので、いつも既定値（上の表の量）で動きます。
+
+古いバックアップを消すのは、デプロイが成功したあとだけです。失敗が続く間は、3つより多く残ります。
 
 空き容量が 2GB（`MIN_FREE_MB`）を下回っていると、デプロイを始めません。GHCR のイメージは消しません。
 
@@ -77,5 +81,12 @@ bash tests/test_deploy.sh
 ```
 
 ```bash
+bash tests/test_deploy_flow.sh
+```
+
+```bash
 bash tests/test_tunnel_install.sh
 ```
+
+PR と main への push では、これらのテストを CI（`.github/workflows/ci.yml`）で実行します。
+CI ではほかに、本物の Docker と PostgreSQL でのバックアップ（`tests/docker_backup.sh`）と、共通ワークフローで使う Actions の動作も確かめます。
