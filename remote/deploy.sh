@@ -138,8 +138,8 @@ prune_backups() {
   [[ -d backups ]] || return 0
   local old
   while IFS= read -r old; do
-    rm -f "$old"
-    log "removed old backup $old"
+    # The new image is already live, so a leftover dump is only worth a note.
+    if rm -f "$old"; then log "removed old backup $old"; else log "could not remove old backup $old"; fi
   done < <(old_backups backups "$KEEP_BACKUPS")
 }
 

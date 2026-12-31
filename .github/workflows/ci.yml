@@ -39,6 +39,7 @@ jobs:
       - name: Check that both workflows pin the same actions
         run: |
           pins() { grep -oE 'uses: [^ ]+@[0-9a-f]{40}' "$1" | sort -u; }
+          [ -n "$(pins .github/workflows/vps-deploy.yml)" ]
           diff <(pins .github/workflows/vps-deploy.yml) <(pins .github/workflows/ci.yml)
 
   backup:
