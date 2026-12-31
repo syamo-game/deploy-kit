@@ -30,11 +30,12 @@ case "$*" in
   login*) cat >/dev/null ;;
   compose*" config --services")
     [[ -n "${APP_IMAGE:-}" && -z "${CONFIG_FAILS:-}" ]] || { echo "invalid compose project" >&2; exit 1; }
+    [[ "$*" == *"--profile ops"* ]] || SERVICES="${SERVICES/migrate/}"
     for s in $SERVICES; do echo "$s"; sleep 0.02; done ;;
   compose*" ps -q db") [[ -z "${PS_FAILS:-}" ]] || exit 1; echo "${DB_ID-abc}" ;;
-  compose*" exec -T db "*) echo dump >>"$CALLS"; [[ -z "${DUMP_FAILS:-}" ]] || exit 1; echo data ;;
+  compose*" exec -T db "*) echo dump >>"$CALLS"; [[ -n "${DUMP_EMPTY:-}" ]] || echo data; [[ -z "${DUMP_FAILS:-}" ]] ;;
   compose*" run --rm migrate") echo migrate >>"$CALLS"; [[ -z "${MIGRATE_FAILS:-}" ]] ;;
-  compose*" up "*) echo "up ${APP_IMAGE: -4}" >>"$CALLS" ;;
+  compose*" up "*) echo "up ${APP_IMAGE: -4}" >>"$CALLS"; [[ -z "${UP_FAILS:-}" || "$APP_IMAGE" != *bbbb ]] ;;
 esac
 STUB
 chmod +x "$tmp/bin/docker"
@@ -53,7 +54,7 @@ deploy() {
   mkdir -p "$dir/.deploy" "$dir/backups"
   : >"$CALLS"
   : >"$dir/compose.yml"
-  echo "$OLD" >"$dir/.deploy/history"
+  [[ -n "${FIRST:-}" ]] || echo "$OLD" >"$dir/.deploy/history"
   while IFS= read -r f; do echo old >"$dir/backups/$f"; done <<<"$OLD_DUMPS"
   output="$(printf token | env -u APP_IMAGE PATH="$tmp/bin:$PATH" APPS_ROOT="${dir%/*}" \
     GHCR_USER=ci MIN_FREE_MB=0 SERVICES="db migrate web" "$@" \
@@ -86,6 +87,17 @@ expect_eq "nothing is migrated or started without a dump" "" "$calls"
 deploy dump-fails DUMP_FAILS=1
 expect_eq "a failed dump stops the deploy" 1 "$status"
 expect_eq "nothing is migrated or started after a failed dump" "dump" "$calls"
+expect_eq "the broken dump is not kept" 0 "$new_dumps"
+
+deploy dump-empty DUMP_EMPTY=1
+expect_eq "an empty dump stops the deploy" "1 dump" "$status $calls"
+
+deploy up-fails UP_FAILS=1
+expect_eq "an unhealthy new image goes back to the previous one" "1 dump|migrate|up bbbb|up aaaa" "$status ${calls//$'\n'/|}"
+expect_eq "its dumps are all kept" "$OLD_DUMPS" "$dumps"
+
+FIRST=1 deploy up-fails-first UP_FAILS=1
+expect_eq "without a previous image there is nothing to go back to" "1 dump|migrate|up bbbb" "$status ${calls//$'\n'/|}"
 
 deploy first DB_ID=
 expect_eq "the first deploy, with no db running yet, goes on without a dump" "0 migrate|up bbbb" "$status ${calls//$'\n'/|}"

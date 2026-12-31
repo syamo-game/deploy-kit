@@ -87,3 +87,6 @@ bash tests/test_deploy_flow.sh
 ```bash
 bash tests/test_tunnel_install.sh
 ```
+
+PR と main への push では、これらのテストを CI（`.github/workflows/ci.yml`）で実行します。
+CI ではほかに、本物の Docker と PostgreSQL でのバックアップ（`tests/docker_backup.sh`）と、共通ワークフローで使う Actions の動作も確かめます。

@@ -70,8 +70,9 @@ printf '#!/bin/sh\n' >"$tmp/bin/sleep"
 chmod +x "$tmp/bin/sleep"
 got="$(PATH="$tmp/bin:$PATH" TUNNEL_DIR="$tmp/tunnel" bash "$tmp/tunnel/install.sh" 2>&1)"
 expect_eq "install.sh fails when no connection appears" 1 "$?"
-[[ "$got" == *"delete $tmp/tunnel/.env"* ]]
-expect_eq "the failure says how to enter a new token" 0 "$?"
+hint=no
+if [[ "$got" == *"delete $tmp/tunnel/.env"* ]]; then hint=yes; fi
+expect_eq "the failure says how to enter a new token" yes "$hint"
 
 # describe_input explains a failed paste without showing the input itself.
 got="$(describe_input "")"
