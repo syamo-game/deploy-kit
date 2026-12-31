@@ -64,7 +64,10 @@ main() {
       sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 750 "$TUNNEL_DIR"
     fi
   fi
-  install -m 644 "$here/compose.yml" "$TUNNEL_DIR/compose.yml"
+  # Run from the installed folder, both paths are the same file.
+  if [[ ! "$here/compose.yml" -ef "$TUNNEL_DIR/compose.yml" ]]; then
+    install -m 644 "$here/compose.yml" "$TUNNEL_DIR/compose.yml"
+  fi
 
   if [[ -f "$TUNNEL_DIR/.env" ]]; then
     log "Keeping the token already in $TUNNEL_DIR/.env"

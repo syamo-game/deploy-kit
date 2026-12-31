@@ -53,6 +53,17 @@ expect_eq "is_masked_paste spots the dashboard's masked display" 0 "$?"
 is_masked_paste "$TOKEN"
 expect_eq "is_masked_paste accepts a real token" 1 "$?"
 
+# --- running the installer from the folder it installs to -------------------
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin" "$tmp/tunnel"
+cp "$here/../infra/tunnel/install.sh" "$here/../infra/tunnel/compose.yml" "$tmp/tunnel/"
+echo "TUNNEL_TOKEN=unused" >"$tmp/tunnel/.env"
+printf '#!/bin/sh\necho "Registered tunnel connection"\n' >"$tmp/bin/docker"
+chmod +x "$tmp/bin/docker"
+PATH="$tmp/bin:$PATH" TUNNEL_DIR="$tmp/tunnel" bash "$tmp/tunnel/install.sh" >/dev/null 2>&1
+expect_eq "install.sh runs from the installed folder" 0 "$?"
+
 # describe_input explains a failed paste without showing the input itself.
 got="$(describe_input "")"
 expect_eq "describe_input reports an empty paste" "received 0 characters in 0 words; no word starts with eyJ" "$got"
