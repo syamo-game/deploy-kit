@@ -64,6 +64,15 @@ chmod +x "$tmp/bin/docker"
 PATH="$tmp/bin:$PATH" TUNNEL_DIR="$tmp/tunnel" bash "$tmp/tunnel/install.sh" >/dev/null 2>&1
 expect_eq "install.sh runs from the installed folder" 0 "$?"
 
+# Later runs keep the saved token, so a failure has to say how to replace it.
+printf '#!/bin/sh\necho "ERR no connection"\n' >"$tmp/bin/docker"
+printf '#!/bin/sh\n' >"$tmp/bin/sleep"
+chmod +x "$tmp/bin/sleep"
+got="$(PATH="$tmp/bin:$PATH" TUNNEL_DIR="$tmp/tunnel" bash "$tmp/tunnel/install.sh" 2>&1)"
+expect_eq "install.sh fails when no connection appears" 1 "$?"
+[[ "$got" == *"delete $tmp/tunnel/.env"* ]]
+expect_eq "the failure says how to enter a new token" 0 "$?"
+
 # describe_input explains a failed paste without showing the input itself.
 got="$(describe_input "")"
 expect_eq "describe_input reports an empty paste" "received 0 characters in 0 words; no word starts with eyJ" "$got"

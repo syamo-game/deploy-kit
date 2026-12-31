@@ -108,7 +108,7 @@ main() {
     sleep 2
   done
   docker compose -p tunnel logs --tail 40 cloudflared
-  die "the connector did not report a connection. The last log lines are above."
+  die "the connector did not report a connection. The last log lines are above. If the token is wrong, delete $TUNNEL_DIR/.env and run install.sh again to enter a new one."
 }
 
 # Run only when executed, not when sourced by the tests.
